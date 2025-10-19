@@ -1,0 +1,56 @@
+name: Build Windows exe (PyInstaller)
+
+# manual dispatch or run on push to main (adjust branches as you like)
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'   # change to 3.10/3.9 if you prefer
+
+      - name: Install build tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller
+
+      - name: Prepare folders (optional)
+        run: |
+          # ensure backups dir exists so we can include it if needed
+          if not exist backups ( mkdir backups )
+
+      - name: List repository files (debug)
+        run: |
+          dir /A
+
+      - name: Build (folder build) with PyInstaller
+        run: |
+          REM For folder build (recommended for testing)
+          pyinstaller --clean --windowed --name SerialGeneratorApp \
+            --add-data "backups;backups" \
+            serial_generator_app.py
+
+          REM If you want to include an initial DB file next to exe (NOT embedded), commit it in repo,
+          REM then you can copy it into the dist folder later or include with --add-data "serial_generator_app.db;."
+          REM Example single-file (onefile) build (uncomment to use):
+          REM pyinstaller --clean --onefile --windowed --name SerialGeneratorApp --icon app.ico \
+          REM   --add-data "backups;backups" serial_generator_app.py
+
+      - name: Show dist contents (debug)
+        run: |
+          dir dist\SerialGeneratorApp /A || echo "dist folder not found"
+
+      - name: Upload dist as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SerialGeneratorApp-dist
+          path: dist/SerialGeneratorApp
